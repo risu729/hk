@@ -4,7 +4,7 @@ import "./test/helpers.pkl"
 
 @Builtins.meta {
   category = "Pkl"
-  description = "Pkl formatter"
+  description = "Pkl formatter (requires pkl 0.31 or newer)"
   mise_tools = List("pkl")
 }
 pkl_format = new Config.Step {
@@ -13,22 +13,8 @@ pkl_format = new Config.Step {
     command = "pkl format --diff-name-only {{ files }}"
     effect = "read"
   }
-  // NB: pkl format exits 11 even if it fixes files
-  //  (If you're using a version of pkl that includes https://github.com/apple/pkl/pull/1340
-  //  you can override this command to just use `pkl format --write {{ files }}`
-  //  and remove the `shell` definition)
-  shell = "sh -c"
   fix = new Config.CommandSpec {
-    command =
-      """
-      pkl format --write {{ files }}
-      code=$?
-      if [ $code -eq 11 ]; then
-      exit 0
-      else
-      exit $code
-      fi
-      """
+    command = new Config.Command { argv = List("pkl", "format", "--write", "{{files}}") }
     effect = "write"
   }
   tests {
@@ -37,5 +23,6 @@ pkl_format = new Config.Step {
     ["check good file"] = testMaker.checkPass("x = new {}\n")
     ["fix bad file"] = testMaker.fixPass("x = new {  }", "x = new {}\n")
     ["fix good file"] = testMaker.fixPass("x = new {}\n", "x = new {}\n")
+    ["fix reports a syntax error"] = testMaker.fixFail("x = = 1\n", "x = = 1\n", 1)
   }
 }
